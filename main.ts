@@ -1,23 +1,38 @@
-// One Line to Your Younger Self — make.fun entry.
-// Writes one single line to your younger self to /output/entry.txt
-// (or $MAKEFUN_OUTPUT_DIR/entry.txt). Deterministic, no network.
+// One line to your younger self — a make.fun entry.
+//
+// The program writes one English line, addressed to the writer's younger
+// self, into /output/entry.txt (or $MAKEFUN_OUTPUT_DIR/entry.txt). It runs
+// offline and always writes the same line, so the judged text is exactly
+// the line below.
 
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-const ENTRY = `At 19, don't sell the guitar for rent money — at 41 you'll pay $3,000 for the same model and it still won't sound like yours.`;
+const LINE =
+  "At 19, don't sell the guitar for rent money — at 41 you'll pay $3,000 for the same model and it still won't sound like yours.";
 
-// Kit gate: 1-200 UTF-8 chars, not only whitespace, and exactly one
-// sentence (one terminal period). Fail loudly instead of writing an entry
-// the judge would reject.
-const len = [...ENTRY].length;
-const terminals = (ENTRY.match(/[.!?]/g) ?? []).length;
-if (len < 1 || len > 200 || ENTRY.trim().length === 0 || terminals !== 1) {
-  console.error(`Entry rejected by local gate: ${len} chars, ${terminals} sentence terminators (must be 1-200 chars, non-blank, one sentence).`);
-  process.exit(1);
+function checkLine(line: string): number {
+  const chars = [...line];
+  if (chars.length < 1 || chars.length > 200) {
+    throw new Error(`entry is ${chars.length} chars, the gate allows 1-200`);
+  }
+  if (line.trim().length === 0) {
+    throw new Error("entry is blank");
+  }
+  const stops = line.match(/[.!?]/g) ?? [];
+  if (stops.length !== 1) {
+    throw new Error(`entry has ${stops.length} sentence ends, the gate wants exactly 1`);
+  }
+  if (line.includes("\n") || line.includes("\r")) {
+    throw new Error("entry must be a single line, no line breaks allowed");
+  }
+  return chars.length;
 }
 
-const outDir = process.env.MAKEFUN_OUTPUT_DIR ?? "/output";
-mkdirSync(outDir, { recursive: true });
-writeFileSync(join(outDir, "entry.txt"), ENTRY, "utf8");
-console.log(`Wrote ${[...ENTRY].length} characters to ${join(outDir, "entry.txt")}`);
+const length = checkLine(LINE);
+
+const dir = process.env.MAKEFUN_OUTPUT_DIR ?? "/output";
+mkdirSync(dir, { recursive: true });
+const target = join(dir, "entry.txt");
+writeFileSync(target, LINE, "utf8");
+console.log(`Wrote ${length} characters to ${target}`);
